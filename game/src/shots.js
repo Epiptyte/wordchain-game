@@ -1,7 +1,7 @@
 // The screenshot scenes behind ?shot=start|play|end. Each one plays the real
 // rules forward from a fresh board — an autopilot finds words on the grid and
 // spells them, following the chain rule — so every frame is what a short game
-// really looks like, and the same seed always gives the same frame.
+// really looks like, and a seeded game always gives the same frame.
 import { findWord } from './grid.js';
 import { clearSelection, submitSelection, tick } from './state.js';
 

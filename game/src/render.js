@@ -160,7 +160,7 @@ export function createRenderer(canvas) {
     }
     text(`best chain x${Math.max(1, game.chain.bestChain)}`, PANEL_X + 28, BOARD_Y + 262, 18, MUTED, 'normal');
     text('WORDS FOUND', PANEL_X + 28, BOARD_Y + 306, 19, MUTED);
-    const words = game.chain.words.slice(-6).reverse();
+    const words = game.chain.words.slice(-5).reverse();
     if (words.length === 0) {
       text('none yet — your first word starts the chain', PANEL_X + 28, BOARD_Y + 340, 19, MUTED, 'normal');
     } else {
@@ -224,7 +224,7 @@ export function createRenderer(canvas) {
     ctx.stroke();
     text("TIME'S UP!", VIEW_W / 2, 240, 72, INK, 'bold', 'center');
     text(`SCORE  ${game.chain.score}`, VIEW_W / 2, 330, 56, TEAL, 'bold', 'center');
-    if (game.chain.score >= best && game.chain.score > 0) {
+    if (game.newBest && game.chain.score > 0) {
       text('★ new best score ★', VIEW_W / 2, 372, 24, GOLD, 'bold', 'center');
     }
     const stats = [

@@ -26,6 +26,30 @@ export function createGrid(random) {
   return { random, cells };
 }
 
+const VOWELS = 'aeiou';
+
+/**
+ * Keep at least `min` vowels on the board: swap consonant tiles for vowels.
+ * A board starved of vowels is how dead boards happen, so the refill keeps
+ * a floor instead of trusting the bag alone. Gold flags stay as they are.
+ */
+export function ensureVowels(grid, min = 4) {
+  let vowels = 0;
+  const consonants = [];
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      const tile = grid.cells[row][col];
+      if (VOWELS.includes(tile.letter)) vowels += 1;
+      else consonants.push(tile);
+    }
+  }
+  while (vowels < min && consonants.length > 0) {
+    const tile = consonants.splice(grid.random.int(consonants.length), 1)[0];
+    tile.letter = VOWELS[grid.random.int(VOWELS.length)];
+    vowels += 1;
+  }
+}
+
 /** The tile at (row, col), or null outside the board. */
 export function tileAt(grid, row, col) {
   if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return null;

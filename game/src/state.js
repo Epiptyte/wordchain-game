@@ -3,13 +3,13 @@
 // drive a round through these functions, so a screenshot shows a real game.
 import { COLS, ROWS, ROUND_SECONDS } from './config.js';
 import { createRandom } from './random.js';
-import { areAdjacent, createGrid, pathWord, popPath, tileAt } from './grid.js';
+import { areAdjacent, createGrid, ensureVowels, findWord, pathWord, popPath, tileAt } from './grid.js';
 import { createChain, submitWord } from './chain.js';
 
 /** A fresh round from `seed`: a new board, an empty chain, a full clock. */
 export function createGame(seed) {
   const random = createRandom(seed);
-  return {
+  const game = {
     seed,
     random,
     grid: createGrid(random),
@@ -17,8 +17,19 @@ export function createGame(seed) {
     selection: [],
     timeLeft: ROUND_SECONDS,
     over: false,
+    newBest: false,
     feedback: { text: 'Spell a word — click or drag tiles, then SPELL.', tone: 'info', until: 0 },
   };
+  // A round never starts on a dead board: keep a vowel floor and re-deal
+  // until some word is possible (with a real dictionary this is immediate).
+  ensureVowels(game.grid, 4);
+  let tries = 0;
+  while (findWord(game.grid, null) === null && tries < 50) {
+    game.grid = createGrid(random);
+    ensureVowels(game.grid, 4);
+    tries += 1;
+  }
+  return game;
 }
 
 /** The word the selection spells right now ('' when nothing is selected). */
@@ -56,9 +67,14 @@ export function clearSelection(game) {
 
 /**
  * Spell the selected word: score it, pop its tiles when it counts, and leave
- * a feedback message. Returns the scoring result.
+ * a feedback message. Returns the scoring result. Refuses when the round is
+ * already over, and never leaves a board with no word on it: after a pop the
+ * refill keeps a vowel floor, and a board with no word at all is re-dealt.
  */
 export function submitSelection(game, now) {
+  if (game.over) {
+    return { ok: false, points: 0, mult: 1, message: "Time's up — start a new round." };
+  }
   const word = currentWord(game);
   const tiles = game.selection.map((cell) => game.grid.cells[cell.row][cell.col]);
   const result = submitWord(game.chain, word, tiles);
@@ -66,6 +82,16 @@ export function submitSelection(game, now) {
   if (result.ok) {
     popPath(game.grid, game.selection);
     game.selection = [];
+    ensureVowels(game.grid, 4);
+    let tries = 0;
+    while (findWord(game.grid, null) === null && tries < 10) {
+      game.grid = createGrid(game.random);
+      ensureVowels(game.grid, 4);
+      tries += 1;
+    }
+    if (tries > 0) {
+      game.feedback = { text: 'No words left — shuffling!', tone: 'info', until: now + 2.5 };
+    }
   }
   return result;
 }

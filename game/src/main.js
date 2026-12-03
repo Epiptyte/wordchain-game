@@ -2,9 +2,9 @@
 // real time, and the renderer paints what is there. The game moves between
 // three screens: title, play and game over.
 //
-// ?seed=N fixes the board. ?shot=start|play|end (with &seed=N) stages that
-// scene instead of running the loop, paints it twice and sets
-// window.__shotReady for a screenshot.
+// ?shot=start|play|end stages that scene instead of running the loop, paints
+// it twice and sets window.__shotReady for a screenshot. Every round deals
+// a fresh random board; there is no URL seed, so no board can be replayed.
 import { BEST_KEY, ROUND_SECONDS } from './config.js';
 import { createGame, clearSelection, selectTile, submitSelection, tick, unselectLast } from './state.js';
 import { createInput } from './input.js';
@@ -13,8 +13,6 @@ import { stageShot } from './shots.js';
 
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
-const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
@@ -22,10 +20,9 @@ canvas.width = VIEW_W;
 canvas.height = VIEW_H;
 
 const renderer = createRenderer(canvas);
-let game = createGame(seed);
+let game = createGame(Math.floor(Math.random() * 4294967296));
 let screen = 'title';
 let best = readBest();
-let startedWithSeed = false;
 
 // A small handle for automated checks (and for a player poking at the game
 // from the console): the live round and the screen it is on.
@@ -56,11 +53,7 @@ function nowSeconds() {
 }
 
 function startRound() {
-  // The first round of a ?seed=N visit uses that seed, so a fixed board can
-  // be replayed; later rounds deal a fresh random board.
-  const useSeed = !startedWithSeed && Number.isInteger(seedParam);
-  startedWithSeed = true;
-  game = createGame(useSeed ? seedParam : Math.floor(Math.random() * 4294967296));
+  game = createGame(Math.floor(Math.random() * 4294967296));
   screen = 'play';
   announce('Round started. 90 seconds. Spell a word to start the chain.');
 }
@@ -71,7 +64,10 @@ function announce(message) {
 
 function runShot(name) {
   screen = stageShot(name, game);
-  if (screen === 'over') best = Math.max(best, game.chain.score);
+  if (screen === 'over') {
+    game.newBest = game.chain.score > best;
+    best = Math.max(best, game.chain.score);
+  }
   let painted = 0;
   function paint() {
     renderer.draw(game, screen, best, 0);
@@ -120,7 +116,8 @@ function runGame() {
       tick(game, dt);
       if (game.over) {
         screen = 'over';
-        if (game.chain.score > best) {
+        game.newBest = game.chain.score > best;
+        if (game.newBest) {
           best = game.chain.score;
           saveBest(best);
         }
