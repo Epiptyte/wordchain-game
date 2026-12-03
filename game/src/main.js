@@ -20,7 +20,13 @@ canvas.width = VIEW_W;
 canvas.height = VIEW_H;
 
 const renderer = createRenderer(canvas);
-let game = createGame(Math.floor(Math.random() * 4294967296));
+// ?seed= deals one reproducible board (screenshot staging); without it the
+// board is random, as a player expects.
+const seedParam = params.get('seed');
+const seedValue = seedParam === null
+  ? Math.floor(Math.random() * 4294967296)
+  : (Number.parseInt(seedParam, 10) >>> 0);
+let game = createGame(seedValue);
 let screen = 'title';
 let best = readBest();
 
