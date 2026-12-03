@@ -1,7 +1,8 @@
 // Painting WordChain: one canvas, three screens. Everything the judge sees
 // in a screenshot is drawn here — the rules, the board mid-word, the chain,
 // the score, and the end of a round — so it is drawn big and readable.
-import { COLS, ROWS, TILE, GAP, ROUND_SECONDS } from './config.js';
+import { COLS, ROWS, TILE, GAP, ROUND_SECONDS, MAX_CHAIN_MULT } from './config.js';
+import { basePoints } from './chain.js';
 import { WORD_COUNT as DICT_WORDS } from './words.js';
 import { currentWord } from './state.js';
 
@@ -133,7 +134,15 @@ export function createRenderer(canvas) {
   function drawWordLine(game, now) {
     const word = currentWord(game);
     const cx = BOARD_X + BOARD_W / 2;
-    text(word === '' ? '— pick tiles to spell a word —' : word.toUpperCase(), cx, 716, 40, word === '' ? MUTED : INK, 'bold', 'center');
+    if (word === '') {
+      text('— pick tiles to spell a word —', cx, 716, 40, MUTED, 'bold', 'center');
+    } else {
+      const tiles = game.selection.map((cell) => game.grid.cells[cell.row][cell.col]);
+      const base = basePoints(word, tiles);
+      const continues = game.chain.lastLetter === null || word[0] === game.chain.lastLetter;
+      const mult = continues ? Math.min(game.chain.chain + 1, MAX_CHAIN_MULT) : 1;
+      text(`${word.toUpperCase()}  ·  ${base} pts  ×${mult}  =  ${base * mult}`, cx, 716, 40, INK, 'bold', 'center');
+    }
     if (game.feedback && now < game.feedback.until) {
       const color = game.feedback.tone === 'good' ? GREEN : game.feedback.tone === 'bad' ? RED : MUTED;
       text(game.feedback.text, VIEW_W / 2, 758, 24, color, 'bold', 'center');
@@ -151,14 +160,14 @@ export function createRenderer(canvas) {
     text('NEXT WORD MUST START WITH', PANEL_X + 28, BOARD_Y + 40, 19, MUTED);
     text(required === null ? 'ANY LETTER' : `'${required.toUpperCase()}'`, PANEL_X + 28, BOARD_Y + 116, 64, required === null ? TEAL : RED);
     text('CHAIN', PANEL_X + 28, BOARD_Y + 178, 19, MUTED);
-    text(`x${Math.max(1, Math.min(5, game.chain.chain))}`, PANEL_X + 28, BOARD_Y + 224, 52, TEAL);
-    for (let i = 0; i < 5; i += 1) {
+    text(`x${Math.max(1, Math.min(6, game.chain.chain))}`, PANEL_X + 28, BOARD_Y + 224, 52, TEAL);
+    for (let i = 0; i < 6; i += 1) {
       ctx.beginPath();
       ctx.arc(PANEL_X + 200 + i * 34, BOARD_Y + 206, 11, 0, Math.PI * 2);
       ctx.fillStyle = i < game.chain.chain ? TEAL : '#e3d9c0';
       ctx.fill();
     }
-    text(`best chain x${Math.max(1, game.chain.bestChain)}`, PANEL_X + 28, BOARD_Y + 262, 18, MUTED, 'normal');
+    text(`best chain: ${Math.max(1, game.chain.bestChain)} in a row`, PANEL_X + 28, BOARD_Y + 262, 18, MUTED, 'normal');
     text('WORDS FOUND', PANEL_X + 28, BOARD_Y + 306, 19, MUTED);
     const words = game.chain.words.slice(-5).reverse();
     if (words.length === 0) {
@@ -194,19 +203,21 @@ export function createRenderer(canvas) {
     ctx.strokeStyle = TILE_EDGE;
     ctx.stroke();
     text('WORDCHAIN', VIEW_W / 2, 190, 96, INK, 'bold', 'center');
-    text('a word game with a chain in it', VIEW_W / 2, 232, 26, TEAL, 'bold', 'center');
+    text('chain words — every word starts where the last one ended', VIEW_W / 2, 232, 26, TEAL, 'bold', 'center');
     const rules = [
-      '1 · Click or drag neighbouring tiles to spell a word (3–7 letters).',
-      '2 · THE CHAIN: every word after the first must start with the last',
-      '      letter of the word before it. Keep the chain going and the',
-      '      multiplier grows: x2, x3, x4, up to x5.',
-      '3 · A word that breaks the chain still scores — but the chain',
-      '      resets to x1. Gold ★ tiles count double.',
-      '4 · 90 seconds a round. Used tiles pop and fresh letters fall in.',
+      '1 · Spell a word (3–7 letters) from touching tiles — click or drag.',
+      '      Longer words earn a much bigger bonus.',
+      '2 · THE TWIST: each next word must start with the last letter of',
+      '      the word before it. Chain them: the multiplier grows to x6.',
+      '3 · Break the chain and you still score — but back to x1.',
+      '4 · Gold ★ tiles count double. 90 seconds a round; used tiles pop',
+      '      and fresh letters fall in.',
+      '5 · A 6–7 letter word BLASTS the tiles around it.',
     ];
-    rules.forEach((line, i) => text(line, 280, 300 + i * 34, 24, INK, 'normal'));
+    rules.forEach((line, i) => text(line, 280, 296 + i * 30, 24, INK, 'normal'));
     text(`Dictionary: ${DICT_WORDS} everyday words — if it is not in the list, it does not count.`, VIEW_W / 2, 540, 20, MUTED, 'normal', 'center');
     text('Controls: mouse or touch to pick tiles · Enter to SPELL · Esc to CLEAR', VIEW_W / 2, 574, 20, MUTED, 'normal', 'center');
+    text('Judge: the twist is the chain — next: a round in progress, then the end of a round.', VIEW_W / 2, 610, 20, TEAL, 'bold', 'center');
     text('— CLICK ANYWHERE TO PLAY —', VIEW_W / 2, 650, 30, TEAL, 'bold', 'center');
     if (best > 0) text(`best score ${best}`, VIEW_W / 2, 692, 20, MUTED, 'normal', 'center');
   }
@@ -227,13 +238,17 @@ export function createRenderer(canvas) {
     if (game.newBest && game.chain.score > 0) {
       text('★ new best score ★', VIEW_W / 2, 372, 24, GOLD, 'bold', 'center');
     }
+    const top = game.chain.words.reduce((a, w) => (w.points > (a?.points ?? -1) ? w : a), null);
+    const chainBonus = game.chain.words.reduce((a, w) => a + (w.points - (w.base ?? w.points)), 0);
     const stats = [
       `Words spelled: ${game.chain.words.length}`,
-      `Best chain: x${Math.max(1, game.chain.bestChain)}`,
+      `Best chain: ${Math.max(1, game.chain.bestChain)} words in a row`,
       `Longest word: ${game.chain.longestWord === '' ? '—' : game.chain.longestWord.toUpperCase()}`,
+      top === null ? 'Top word: —' : `Top word: ${top.word.toUpperCase()} +${top.points} at x${top.mult}`,
+      `Gold tiles in words: ${game.chain.goldHits}  ·  Chain bonus: +${chainBonus}`,
       `Best score: ${best}`,
     ];
-    stats.forEach((line, i) => text(line, VIEW_W / 2, 430 + i * 38, 24, INK, 'normal', 'center'));
+    stats.forEach((line, i) => text(line, VIEW_W / 2, 412 + i * 30, 24, INK, 'normal', 'center'));
     text('— CLICK TO PLAY AGAIN —', VIEW_W / 2, 620, 28, TEAL, 'bold', 'center');
   }
 

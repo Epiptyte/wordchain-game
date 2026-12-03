@@ -17,6 +17,7 @@ export function createChain() {
     longestWord: '',
     words: [],
     lastLetter: null,
+    goldHits: 0,
   };
 }
 
@@ -28,7 +29,7 @@ export function basePoints(word, tiles) {
     if (tiles && tiles[i] && tiles[i].gold) p *= 2;
     points += p;
   }
-  points += Math.max(0, word.length - MIN_WORD) * 2;
+  points += Math.max(0, word.length - MIN_WORD) * 4;
   return points;
 }
 
@@ -47,11 +48,13 @@ export function submitWord(chain, word, tiles) {
   }
   const continues = chain.lastLetter === null || word[0] === chain.lastLetter;
   const mult = continues ? Math.min(chain.chain + 1, MAX_CHAIN_MULT) : 1;
-  const points = basePoints(word, tiles) * mult;
+  const base = basePoints(word, tiles);
+  const points = base * mult;
+  if (tiles) chain.goldHits += tiles.filter((t) => t.gold).length;
   chain.chain = continues ? chain.chain + 1 : 1;
   chain.bestChain = Math.max(chain.bestChain, chain.chain);
   chain.score += points;
-  chain.words.push({ word, points, mult });
+  chain.words.push({ word, points, mult, base });
   if (word.length > chain.longestWord.length) chain.longestWord = word;
   chain.lastLetter = word[word.length - 1];
   const message = continues

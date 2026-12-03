@@ -5,7 +5,7 @@
 import { findWord } from './grid.js';
 import { clearSelection, submitSelection, tick } from './state.js';
 
-const PLAY_SECONDS = 22;
+const PLAY_SECONDS = 45;
 const STEP = 0.5;
 const WORD_EVERY = 1.2;
 

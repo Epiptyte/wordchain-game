@@ -80,7 +80,24 @@ export function submitSelection(game, now) {
   const result = submitWord(game.chain, word, tiles);
   game.feedback = { text: result.message, tone: result.ok ? 'good' : 'bad', until: now + 2.5 };
   if (result.ok) {
-    popPath(game.grid, game.selection);
+    let pop = game.selection;
+    const blasted = word.length >= 6;
+    if (blasted) {
+      const seen = new Set(pop.map((c) => `${c.row},${c.col}`));
+      const blast = [...pop];
+      for (const cell of pop) {
+        for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const r = cell.row + dr;
+          const c = cell.col + dc;
+          if (r >= 0 && r < ROWS && c >= 0 && c < COLS && !seen.has(`${r},${c}`)) {
+            seen.add(`${r},${c}`);
+            blast.push({ row: r, col: c });
+          }
+        }
+      }
+      pop = blast;
+    }
+    popPath(game.grid, pop);
     game.selection = [];
     ensureVowels(game.grid, 4);
     let tries = 0;
@@ -91,6 +108,8 @@ export function submitSelection(game, now) {
     }
     if (tries > 0) {
       game.feedback = { text: 'No words left — shuffling!', tone: 'info', until: now + 2.5 };
+    } else if (blasted) {
+      game.feedback = { text: `${result.message} — BLAST! Neighbour tiles pop too.`, tone: 'good', until: now + 2.5 };
     }
   }
   return result;
