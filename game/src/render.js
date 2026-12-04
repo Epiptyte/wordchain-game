@@ -27,6 +27,7 @@ const TEAL_DARK = '#0a5e5d';
 const GOLD = '#d99a26';
 const GOLD_BG = '#fdeec2';
 const RED = '#b3372a';
+const ORANGE = '#c2571a';
 const GREEN = '#2e7d32';
 const MUTED = '#7a6a52';
 
@@ -174,8 +175,14 @@ export function createRenderer(canvas) {
       text('none yet — your first word starts the chain', PANEL_X + 28, BOARD_Y + 340, 19, MUTED, 'normal');
     } else {
       words.forEach((entry, i) => {
-        text(`${entry.word.toUpperCase()}`, PANEL_X + 28, BOARD_Y + 340 + i * 30, 20, INK, 'bold');
-        text(`+${entry.points}  x${entry.mult}`, PANEL_X + PANEL_W - 28, BOARD_Y + 340 + i * 30, 20, TEAL, 'bold', 'right');
+        const y = BOARD_Y + 340 + i * 30;
+        text(`${entry.word.toUpperCase()}`, PANEL_X + 28, y, 20, INK, 'bold');
+        if (entry.blast) {
+          ctx.font = 'bold 20px "Trebuchet MS", "Segoe UI", sans-serif';
+          const w = ctx.measureText(entry.word.toUpperCase()).width;
+          text('BLAST', PANEL_X + 28 + w + 10, y, 16, ORANGE, 'bold');
+        }
+        text(`+${entry.points}  x${entry.mult}`, PANEL_X + PANEL_W - 28, y, 20, TEAL, 'bold', 'right');
       });
     }
     const hasSelection = game.selection.length > 0;
@@ -245,6 +252,7 @@ export function createRenderer(canvas) {
       `Best chain: ${Math.max(1, game.chain.bestChain)} words in a row`,
       `Longest word: ${game.chain.longestWord === '' ? '—' : game.chain.longestWord.toUpperCase()}`,
       top === null ? 'Top word: —' : `Top word: ${top.word.toUpperCase()} +${top.points} at x${top.mult}`,
+      `BLAST words: ${game.chain.blasts}`,
       `Gold tiles in words: ${game.chain.goldHits}  ·  Chain bonus: +${chainBonus}`,
       `Best score: ${best}`,
     ];

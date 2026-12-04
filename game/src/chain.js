@@ -2,9 +2,12 @@
 //
 // Every word after the first must start with the last letter of the word
 // before it. A word that keeps the chain going grows the multiplier (up to
-// x5); a word that breaks it still scores, but the chain — and the
+// x6); a word that breaks it still scores, but the chain — and the
 // multiplier — fall back to x1. So the board is read twice: once for any
 // good word, and once for a word starting with one exact letter.
+// A 6-7 letter word also BLASTS: its orthogonal neighbours pop with it,
+// so long words reshape the board. Each word remembers whether it blasted,
+// so the panel and the end screen can show it.
 import { LETTER_POINTS, MAX_CHAIN_MULT, MIN_WORD } from './config.js';
 import { isWord, letterPoints } from './words.js';
 
@@ -18,6 +21,7 @@ export function createChain() {
     words: [],
     lastLetter: null,
     goldHits: 0,
+    blasts: 0,
   };
 }
 
@@ -50,11 +54,13 @@ export function submitWord(chain, word, tiles) {
   const mult = continues ? Math.min(chain.chain + 1, MAX_CHAIN_MULT) : 1;
   const base = basePoints(word, tiles);
   const points = base * mult;
+  const blast = word.length >= 6;
   if (tiles) chain.goldHits += tiles.filter((t) => t.gold).length;
   chain.chain = continues ? chain.chain + 1 : 1;
   chain.bestChain = Math.max(chain.bestChain, chain.chain);
   chain.score += points;
-  chain.words.push({ word, points, mult, base });
+  chain.words.push({ word, points, mult, base, blast });
+  if (blast) chain.blasts += 1;
   if (word.length > chain.longestWord.length) chain.longestWord = word;
   chain.lastLetter = word[word.length - 1];
   const message = continues
